@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestes Réflexes Pompier</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;900&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<!--
+  ╔══════════════════════════════════════════════════════════╗
+  ║          CONFIGURATION — À REMPLIR UNE SEULE FOIS        ║
+  ║                                                          ║
+  ║  1. Créez un compte sur https://jsonbin.io               ║
+  ║  2. Copiez votre API Key dans JSONBIN_API_KEY            ║
+  ║  3. La première fois, cliquez "Initialiser la BDD"       ║
+  ║     dans le panneau admin pour créer le Bin              ║
+  ╚══════════════════════════════════════════════════════════╝
+-->
+<script>
+  const CONFIG = {
+    JSONBIN_API_KEY: "VOTRE_API_KEY_ICI",   // ← Remplacez par votre clé JSONBin
+    JSONBIN_BIN_ID:  "VOTRE_BIN_ID_ICI",    // ← Sera rempli automatiquement à l'init
+    MOT_DE_PASSE_DEFAUT: "pompier2024"
+  };
+</script>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --rouge:#C0392B;--rouge-dark:#922B21;--rouge-light:#F1948A;
+  --noir:#1a1a1a;--gris:#2c2c2c;--gris-clair:#3d3d3d;
+  --blanc:#f5f0e8;--jaune:#F39C12;--texte:#e8e0d0;
+  --fond:#141414;--fond2:#1e1e1e;--fond3:#252525;
+}
+body{font-family:'Barlow',sans-serif;background:var(--fond);color:var(--texte);min-height:100vh;overflow-x:hidden}
+h1,h2,h3{font-family:'Barlow Condensed',sans-serif;letter-spacing:0.05em}
+
+/* NAV */
+#nav{display:flex;background:var(--fond2);border-bottom:2px solid var(--rouge)}
+.nav-btn{flex:1;padding:14px 8px;background:none;border:none;color:var(--texte);font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;cursor:pointer;transition:all .2s;border-bottom:3px solid transparent}
+.nav-btn.active{color:#fff;border-bottom-color:var(--rouge);background:rgba(192,57,43,.15)}
+.nav-btn:hover{background:rgba(255,255,255,.05)}
+
+/* PAGES */
+.page{display:none;padding:20px;max-width:900px;margin:0 auto}
+.page.active{display:block}
+
+/* BANNIÈRE */
+.hero-banner{background:linear-gradient(135deg,var(--rouge-dark),var(--rouge));border-radius:12px;padding:28px;margin-bottom:24px;text-align:center;position:relative;overflow:hidden}
+.hero-banner::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(45deg,transparent,transparent 20px,rgba(0,0,0,.05) 20px,rgba(0,0,0,.05) 40px)}
+.hero-banner h1{font-size:32px;font-weight:900;color:#fff;text-transform:uppercase;position:relative}
+.hero-banner p{color:rgba(255,255,255,.8);margin-top:6px;font-size:14px;position:relative}
+
+/* BOUTON TIRAGE */
+.btn-tirage{width:100%;padding:22px;background:var(--rouge);border:none;border-radius:10px;color:#fff;font-family:'Barlow Condensed',sans-serif;font-size:22px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:all .2s;margin-bottom:20px}
+.btn-tirage:hover{background:var(--rouge-dark);transform:translateY(-1px)}
+.btn-tirage:active{transform:translateY(1px)}
+.btn-tirage:disabled{opacity:.5;cursor:not-allowed;transform:none}
+
+/* SPINNER */
+.spinner{display:inline-block;width:18px;height:18px;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* CARTE RÉFLEXE */
+#carte-reflexe{display:none}
+.carte{background:var(--fond2);border:1px solid var(--gris-clair);border-radius:12px;overflow:hidden;margin-bottom:20px;animation:fadeIn .3s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.carte-header{background:var(--rouge);padding:18px 20px;display:flex;align-items:center;gap:12px}
+.carte-numero{background:rgba(0,0,0,.3);border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:14px;flex-shrink:0;color:#fff}
+.carte-titre{font-family:'Barlow Condensed',sans-serif;font-size:22px;font-weight:700;text-transform:uppercase;color:#fff}
+.carte-categorie{display:inline-block;background:rgba(0,0,0,.3);border-radius:4px;padding:3px 10px;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.85);margin-top:4px}
+.carte-body{padding:20px}
+.section-doc{margin-bottom:18px}
+.section-doc:last-child{margin-bottom:0}
+.section-label{font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--rouge-light);margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--gris-clair)}
+.section-content{font-size:14px;line-height:1.7;color:var(--texte)}
+.etapes-list{list-style:none;counter-reset:etape}
+.etapes-list li{counter-increment:etape;padding:10px 12px 10px 50px;position:relative;border-left:2px solid var(--gris-clair);margin-bottom:8px;background:var(--fond3);border-radius:0 6px 6px 0;font-size:14px;line-height:1.5}
+.etapes-list li::before{content:counter(etape);position:absolute;left:-14px;top:50%;transform:translateY(-50%);width:28px;height:28px;background:var(--rouge);border-radius:50%;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:13px;color:#fff;text-align:center;line-height:28px}
+.points-vigilance{background:rgba(243,156,18,.1);border:1px solid rgba(243,156,18,.3);border-radius:8px;padding:14px}
+.points-vigilance .point{padding:6px 0;font-size:13px;display:flex;gap:8px;align-items:flex-start}
+.points-vigilance .point::before{content:'⚠';flex-shrink:0;font-size:14px}
+.materiel-tags{display:flex;flex-wrap:wrap;gap:8px}
+.materiel-tag{background:var(--fond3);border:1px solid var(--gris-clair);border-radius:6px;padding:6px 12px;font-size:13px}
+.duree-badge{display:inline-flex;align-items:center;gap:6px;background:rgba(192,57,43,.15);border:1px solid rgba(192,57,43,.4);border-radius:6px;padding:6px 14px;font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:600;color:var(--rouge-light)}
+
+/* ADMIN */
+.admin-login{max-width:400px;margin:60px auto;background:var(--fond2);border:1px solid var(--gris-clair);border-radius:12px;padding:32px}
+.admin-login h2{font-size:24px;text-align:center;margin-bottom:24px;color:#fff}
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--rouge-light);margin-bottom:8px}
+.form-group input,.form-group textarea,.form-group select{width:100%;background:var(--fond3);border:1px solid var(--gris-clair);border-radius:8px;padding:10px 14px;color:var(--texte);font-family:'Barlow',sans-serif;font-size:14px;outline:none;transition:border-color .2s}
+.form-group input:focus,.form-group textarea:focus{border-color:var(--rouge)}
+.form-group textarea{min-height:90px;resize:vertical}
+.btn-primary{padding:12px 24px;background:var(--rouge);border:none;border-radius:8px;color:#fff;font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:all .2s;width:100%}
+.btn-primary:hover{background:var(--rouge-dark)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed}
+.btn-secondary{padding:10px 20px;background:transparent;border:1px solid var(--gris-clair);border-radius:8px;color:var(--texte);font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.btn-secondary:hover{border-color:var(--rouge-light);color:#fff}
+.btn-danger{padding:8px 16px;background:transparent;border:1px solid rgba(192,57,43,.5);border-radius:6px;color:var(--rouge-light);font-size:13px;cursor:pointer;transition:all .2s}
+.btn-danger:hover{background:rgba(192,57,43,.2)}
+.btn-warning{padding:10px 20px;background:rgba(243,156,18,.15);border:1px solid rgba(243,156,18,.4);border-radius:8px;color:#F39C12;font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;transition:all .2s;width:100%}
+.btn-warning:hover{background:rgba(243,156,18,.25)}
+
+.admin-panel{display:none}
+.admin-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;padding-bottom:16px;border-bottom:1px solid var(--gris-clair)}
+.admin-header h2{font-size:26px;color:#fff}
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px}
+.stat-card{background:var(--fond2);border:1px solid var(--gris-clair);border-radius:8px;padding:16px;text-align:center}
+.stat-nb{font-family:'Barlow Condensed',sans-serif;font-size:28px;font-weight:700;color:var(--rouge-light)}
+.stat-label{font-size:12px;color:rgba(232,224,208,.6);text-transform:uppercase;letter-spacing:.08em;margin-top:4px}
+
+.section-admin{background:var(--fond2);border:1px solid var(--gris-clair);border-radius:12px;padding:20px;margin-bottom:20px}
+.section-admin h3{font-size:18px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#fff;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--gris-clair)}
+
+.reflexes-list-admin{display:flex;flex-direction:column;gap:8px}
+.reflexe-item{background:var(--fond3);border:1px solid var(--gris-clair);border-radius:8px;padding:14px 16px;display:flex;align-items:center;gap:12px}
+.reflexe-item-info{flex:1}
+.reflexe-item-name{font-weight:500;font-size:15px}
+.reflexe-item-cat{font-size:12px;color:rgba(232,224,208,.5);text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
+.reflexe-item-actions{display:flex;gap:8px;flex-shrink:0}
+
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.etapes-builder{display:flex;flex-direction:column;gap:8px}
+.etape-row{display:flex;gap:8px;align-items:center}
+.etape-row input{flex:1}
+.btn-add-etape{padding:8px 16px;background:rgba(192,57,43,.15);border:1px dashed rgba(192,57,43,.4);border-radius:6px;color:var(--rouge-light);font-size:13px;cursor:pointer;text-align:center;transition:all .2s}
+.btn-add-etape:hover{background:rgba(192,57,43,.25)}
+.btn-remove{padding:4px 8px;background:transparent;border:1px solid var(--gris-clair);border-radius:4px;color:rgba(232,224,208,.5);cursor:pointer;font-size:16px;line-height:1}
+.btn-remove:hover{border-color:var(--rouge);color:var(--rouge-light)}
+
+.msg{padding:10px 14px;border-radius:6px;font-size:13px;margin-bottom:14px;display:none}
+.msg.success{background:rgba(39,174,96,.15);border:1px solid rgba(39,174,96,.3);color:#7dcea0}
+.msg.error{background:rgba(192,57,43,.15);border:1px solid rgba(192,57,43,.4);color:var(--rouge-light)}
+.msg.warning{background:rgba(243,156,18,.15);border:1px solid rgba(243,156,18,.3);color:#F39C12}
+
+.qr-section{background:var(--fond2);border:1px solid var(--gris-clair);border-radius:12px;padding:24px;text-align:center;margin-bottom:20px}
+.qr-section h3{font-size:18px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}
+.qr-section p{font-size:13px;color:rgba(232,224,208,.6);margin-bottom:16px}
+#qr-container{display:inline-block;background:#fff;padding:12px;border-radius:8px;margin-bottom:12px}
+.qr-url{font-family:monospace;font-size:12px;color:rgba(232,224,208,.5);word-break:break-all;padding:8px;background:var(--fond3);border-radius:6px}
+
+.tab-btns{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.tab-btn{padding:8px 16px;border-radius:6px;border:1px solid var(--gris-clair);background:transparent;color:rgba(232,224,208,.6);font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;cursor:pointer;transition:all .2s}
+.tab-btn.active{background:rgba(192,57,43,.2);border-color:rgba(192,57,43,.5);color:#fff}
+.tab-content{display:none}
+.tab-content.active{display:block}
+
+.empty-state{text-align:center;padding:32px;color:rgba(232,224,208,.4);font-size:14px}
+
+.config-alerte{background:rgba(243,156,18,.1);border:1px solid rgba(243,156,18,.4);border-radius:10px;padding:20px;margin-bottom:20px}
+.config-alerte h3{color:#F39C12;font-size:16px;margin-bottom:8px}
+.config-alerte p{font-size:13px;line-height:1.6;color:rgba(232,224,208,.8)}
+.config-alerte code{background:rgba(0,0,0,.3);padding:2px 6px;border-radius:4px;font-family:monospace;color:#F39C12;font-size:12px}
+
+.status-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.status-dot.online{background:#27ae60}
+.status-dot.offline{background:#e74c3c}
+.status-dot.loading{background:#F39C12;animation:pulse .8s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+@media(max-width:600px){
+  .form-row{grid-template-columns:1fr}
+  .stats-row{grid-template-columns:1fr 1fr}
+  .reflexe-item{flex-direction:column;align-items:flex-start}
+  .tab-btns{gap:4px}
+  .tab-btn{font-size:11px;padding:6px 10px}
+}
+</style>
+</head>
+<body>
+
+<div id="nav">
+  <button class="nav-btn active" onclick="showPage('public')">🔥 Geste réflexe</button>
+  <button class="nav-btn" onclick="showPage('admin')">🔒 Admin</button>
+</div>
+
+<!-- ========== PAGE PUBLIQUE ========== -->
+<div id="page-public" class="page active">
+  <div class="hero-banner">
+    <div style="font-size:28px;position:relative">🔥</div>
+    <h1>Gestes Réflexes</h1>
+    <p>Formation continue — Sapeurs-Pompiers</p>
+  </div>
+
+  <button class="btn-tirage" id="btn-tirage" onclick="tirerReflexe()">
+    🎲 Tirer un geste réflexe aléatoire
+  </button>
+
+  <div id="carte-reflexe"></div>
+</div>
+
+<!-- ========== PAGE ADMIN ========== -->
+<div id="page-admin" class="page">
+
+  <!-- LOGIN -->
+  <div id="admin-login" class="admin-login">
+    <h2>🔒 Accès Administrateur</h2>
+    <div id="msg-login" class="msg error"></div>
+    <div class="form-group">
+      <label>Mot de passe</label>
+      <input type="password" id="input-mdp" placeholder="Mot de passe admin" onkeydown="if(event.key==='Enter')login()">
+    </div>
+    <button class="btn-primary" onclick="login()">Connexion</button>
+    <p style="text-align:center;margin-top:12px;font-size:12px;color:rgba(232,224,208,.4)">Mot de passe par défaut : <code style="color:var(--rouge-light)">pompier2024</code></p>
+  </div>
+
+  <!-- PANEL ADMIN -->
+  <div id="admin-panel" class="admin-panel">
+
+    <div class="admin-header">
+      <h2>⚙ Administration</h2>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span id="db-status" style="font-size:13px;color:rgba(232,224,208,.5)">
+          <span class="status-dot loading"></span>Connexion...
+        </span>
+        <button class="btn-secondary" onclick="logout()">Déconnexion</button>
+      </div>
+    </div>
+
+    <!-- ALERTE CONFIG si API key manquante -->
+    <div id="config-alerte" class="config-alerte" style="display:none">
+      <h3>⚙ Configuration requise</h3>
+      <p>
+        Pour que la base de données soit partagée entre tous les appareils, vous devez configurer JSONBin :<br><br>
+        1. Créez un compte gratuit sur <strong>jsonbin.io</strong><br>
+        2. Allez dans <strong>API Keys</strong> et copiez votre clé<br>
+        3. Ouvrez le fichier <code>index.html</code> et remplacez <code>VOTRE_API_KEY_ICI</code><br>
+        4. Revenez ici et cliquez <strong>"Initialiser la base de données"</strong><br><br>
+        En attendant, les données sont sauvegardées localement sur cet appareil uniquement.
+      </p>
+      <button class="btn-warning" style="margin-top:12px" onclick="initialiserBDD()">🚀 Initialiser la base de données JSONBin</button>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-nb" id="stat-total">–</div><div class="stat-label">Gestes réflexes</div></div>
+      <div class="stat-card"><div class="stat-nb" id="stat-cats">–</div><div class="stat-label">Catégories</div></div>
+      <div class="stat-card"><div class="stat-nb" id="stat-etapes">–</div><div class="stat-label">Étapes totales</div></div>
+    </div>
+
+    <!-- QR CODE -->
+    <div class="qr-section">
+      <h3>📱 QR Code d'accès public</h3>
+      <p>Faites scanner ce code aux pompiers — il mène directement à l'interface de tirage</p>
+      <div id="qr-container"></div>
+      <div class="qr-url" id="qr-url-display"></div>
+      <p style="font-size:12px;color:rgba(232,224,208,.4);margin-top:8px">Imprimez ce QR code et affichez-le en salle de formation</p>
+    </div>
+
+    <!-- ONGLETS -->
+    <div class="tab-btns">
+      <button class="tab-btn active" onclick="showTab('liste')">📋 Gestes</button>
+      <button class="tab-btn" onclick="showTab('ajouter')">➕ Ajouter</button>
+      <button class="tab-btn" onclick="showTab('mdp')">🔑 Mot de passe</button>
+    </div>
+
+    <!-- TAB : LISTE -->
+    <div id="tab-liste" class="tab-content active section-admin">
+      <h3>Gestes réflexes enregistrés</h3>
+      <div id="liste-reflexes"><div class="empty-state"><span class="spinner"></span> Chargement...</div></div>
+    </div>
+
+    <!-- TAB : AJOUTER -->
+    <div id="tab-ajouter" class="tab-content section-admin">
+      <h3 id="form-titre">Nouveau geste réflexe</h3>
+      <div id="msg-form" class="msg"></div>
+      <input type="hidden" id="edit-id">
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Nom du geste *</label>
+          <input type="text" id="f-nom" placeholder="Ex: Retournement victime">
+        </div>
+        <div class="form-group">
+          <label>Catégorie *</label>
+          <input type="text" id="f-categorie" placeholder="Ex: Secours à victimes">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Durée estimée</label>
+          <input type="text" id="f-duree" placeholder="Ex: 5-10 min">
+        </div>
+        <div class="form-group">
+          <label>Matériel (séparé par virgule)</label>
+          <input type="text" id="f-materiel" placeholder="Ex: Brancard, Attelles">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Description *</label>
+        <textarea id="f-description" placeholder="Décrivez l'objectif de ce geste réflexe..."></textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Étapes *</label>
+        <div class="etapes-builder" id="etapes-builder">
+          <div class="etape-row"><input type="text" placeholder="Étape 1..."><button class="btn-remove" onclick="removeEtape(this)">×</button></div>
+          <div class="etape-row"><input type="text" placeholder="Étape 2..."><button class="btn-remove" onclick="removeEtape(this)">×</button></div>
+        </div>
+        <button class="btn-add-etape" onclick="addEtape()" style="margin-top:8px">+ Ajouter une étape</button>
+      </div>
+
+      <div class="form-group">
+        <label>Points de vigilance (un par ligne)</label>
+        <textarea id="f-vigilance" placeholder="Points importants, erreurs fréquentes..."></textarea>
+      </div>
+
+      <div style="display:flex;gap:12px;margin-top:4px">
+        <button class="btn-primary" style="flex:1" id="btn-sauvegarder" onclick="sauvegarderReflexe()">💾 Sauvegarder</button>
+        <button class="btn-secondary" onclick="annulerEdit()">Annuler</button>
+      </div>
+    </div>
+
+    <!-- TAB : MOT DE PASSE -->
+    <div id="tab-mdp" class="tab-content section-admin">
+      <h3>Changer le mot de passe</h3>
+      <div id="msg-mdp" class="msg"></div>
+      <div class="form-group">
+        <label>Mot de passe actuel</label>
+        <input type="password" id="mdp-actuel">
+      </div>
+      <div class="form-group">
+        <label>Nouveau mot de passe</label>
+        <input type="password" id="mdp-nouveau">
+      </div>
+      <div class="form-group">
+        <label>Confirmer le nouveau mot de passe</label>
+        <input type="password" id="mdp-confirm">
+      </div>
+      <button class="btn-primary" onclick="changerMdp()">Changer le mot de passe</button>
+    </div>
+
+  </div><!-- /admin-panel -->
+</div><!-- /page-admin -->
+
+<script>
+// =============================================
+//  DONNÉES PAR DÉFAUT (bootstrap initial)
+// =============================================
+const DONNEES_DEFAUT = [
+  {
+    id:1, nom:"Retournement de la victime", categorie:"Secours à victimes",
+    description:"Technique permettant de retourner une victime en position dorsale en sécurisant la colonne cervicale et en maintenant l'axe tête-cou-tronc.",
+    duree:"2-3 min", materiel:["Aucun matériel spécifique"],
+    etapes:[
+      "Évaluer la scène et s'assurer de la sécurité de l'environnement",
+      "Se positionner côté épaule de la victime, genoux écartés",
+      "Placer le bras de la victime côté retournement à angle droit",
+      "Saisir la victime par l'épaule et la hanche opposées",
+      "Maintenir la tête alignée avec le tronc pendant tout le mouvement",
+      "Retourner d'un seul geste en gardant l'axe tête-cou-tronc",
+      "Évaluer l'état de conscience et la ventilation"
+    ],
+    vigilance:["Maintenir impérativement l'axe tête-cou-tronc","Ne jamais forcer si résistance anormale","Vérifier l'absence d'obstacle au sol avant retournement"]
+  },
+  {
+    id:2, nom:"Retrait du casque de moto", categorie:"Secours à victimes",
+    description:"Procédure à deux équipiers pour retirer le casque d'une victime traumatisée tout en protégeant la colonne cervicale.",
+    duree:"3-5 min", materiel:["Collier cervical recommandé"],
+    etapes:[
+      "Équipier 1 : se placer derrière la tête, maintenir le casque et stabiliser la nuque",
+      "Équipier 2 : ouvrir la visière, défaire la jugulaire",
+      "Équipier 2 : saisir la mandibule pouce+index, main sous l'occiput",
+      "Équipier 1 : écarter légèrement le casque latéralement pour dégager les oreilles",
+      "Équipier 1 : faire basculer le casque vers l'arrière tout en le retirant vers le haut",
+      "Équipier 2 : maintenir la tête en permanence pendant tout le retrait",
+      "Poser délicatement la tête au sol et évaluer la victime"
+    ],
+    vigilance:["Manœuvre à DEUX équipiers obligatoirement","Ne jamais tirer sur le casque sans maintien cervical","Attention aux casques intégraux : dégager d'abord nez et menton"]
+  },
+  {
+    id:3, nom:"Pose de l'écharpe triangulaire", categorie:"Traumatologie",
+    description:"Immobilisation du membre supérieur par écharpe simple pour fractures, luxations et plaies.",
+    duree:"3-5 min", materiel:["Écharpe triangulaire","Épingle de sûreté"],
+    etapes:[
+      "Expliquer le geste à la victime et obtenir son accord",
+      "Plier l'écharpe en triangle et la glisser sous le bras côté blessé",
+      "Passer l'un des coins derrière le cou du côté blessé",
+      "Remonter l'autre coin devant l'avant-bras",
+      "Faire un nœud plat sur l'épaule (jamais dans le creux du cou)",
+      "Replier le coin libre au niveau du coude et épingler",
+      "Vérifier que les doigts sont visibles et surveiller la coloration"
+    ],
+    vigilance:["Le coude doit être à angle droit ou légèrement inférieur","Vérifier régulièrement sensibilité et couleur des doigts","Ne pas immobiliser trop serré : risque de compression vasculaire"]
+  }
+];
+
+// =============================================
+//  CLÉS STOCKAGE LOCAL
+// =============================================
+const LS_DATA  = 'pompier_reflexes_v2';
+const LS_MDP   = 'pompier_admin_mdp';
+const LS_BINID = 'pompier_bin_id';
+
+// =============================================
+//  ÉTAT
+// =============================================
+let adminConnecte = false;
+let editingId = null;
+let donneesCache = null;
+
+// =============================================
+//  UTILITAIRES STOCKAGE LOCAL (fallback)
+// =============================================
+function lsGetData(){
+  try{const d=localStorage.getItem(LS_DATA);return d?JSON.parse(d):[...DONNEES_DEFAUT]}catch(e){return[...DONNEES_DEFAUT]}
+}
+function lsSaveData(d){localStorage.setItem(LS_DATA,JSON.stringify(d))}
+function getMdp(){return localStorage.getItem(LS_MDP)||CONFIG.MOT_DE_PASSE_DEFAUT}
+function getBinId(){return localStorage.getItem(LS_BINID)||(CONFIG.JSONBIN_BIN_ID!=='VOTRE_BIN_ID_ICI'?CONFIG.JSONBIN_BIN_ID:null)}
+function saveBinId(id){localStorage.setItem(LS_BINID,id);CONFIG.JSONBIN_BIN_ID=id}
+
+// =============================================
+//  API JSONBIN
+// =============================================
+function apiOk(){return CONFIG.JSONBIN_API_KEY!=='VOTRE_API_KEY_ICI' && getBinId()}
+
+async function bddLire(){
+  if(!apiOk()) return lsGetData();
+  try{
+    const r=await fetch(`https://api.jsonbin.io/v3/b/${getBinId()}/latest`,{
+      headers:{'X-Master-Key':CONFIG.JSONBIN_API_KEY,'X-Bin-Meta':'false'}
+    });
+    if(!r.ok) throw new Error('Erreur lecture');
+    const json=await r.json();
+    return json.reflexes||[];
+  }catch(e){
+    console.warn('JSONBin inaccessible, fallback local',e);
+    return lsGetData();
+  }
+}
+
+async function bddEcrire(data){
+  lsSaveData(data); // toujours sauver en local aussi
+  if(!apiOk()) return;
+  try{
+    await fetch(`https://api.jsonbin.io/v3/b/${getBinId()}`,{
+      method:'PUT',
+      headers:{'Content-Type':'application/json','X-Master-Key':CONFIG.JSONBIN_API_KEY},
+      body:JSON.stringify({reflexes:data})
+    });
+  }catch(e){console.warn('Erreur écriture JSONBin',e)}
+}
+
+async function initialiserBDD(){
+  if(CONFIG.JSONBIN_API_KEY==='VOTRE_API_KEY_ICI'){
+    afficherMsg('msg-form','Veuillez d\'abord renseigner votre API Key JSONBin dans le fichier index.html','error');
+    return;
+  }
+  try{
+    setStatus('loading','Création du Bin...');
+    const r=await fetch('https://api.jsonbin.io/v3/b',{
+      method:'POST',
+      headers:{
+        'Content-Type':'application/json',
+        'X-Master-Key':CONFIG.JSONBIN_API_KEY,
+        'X-Bin-Name':'pompier-reflexes',
+        'X-Bin-Private':'true'
+      },
+      body:JSON.stringify({reflexes:lsGetData()})
+    });
+    if(!r.ok) throw new Error(await r.text());
+    const json=await r.json();
+    saveBinId(json.metadata.id);
+    setStatus('online','Base de données en ligne');
+    document.getElementById('config-alerte').style.display='none';
+    alert('✅ Base de données créée !\n\nCopiez cet ID dans votre fichier index.html :\n\nBin ID : '+json.metadata.id+'\n\nRemplacez VOTRE_BIN_ID_ICI par cette valeur pour ne pas avoir à réinitialiser à chaque déploiement.');
+    rafraichirAdmin();
+  }catch(e){
+    setStatus('offline','Erreur connexion');
+    alert('Erreur lors de la création : '+e.message+'\n\nVérifiez votre API Key JSONBin.');
+  }
+}
+
+// =============================================
+//  NAVIGATION
+// =============================================
+function showPage(p){
+  document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(x=>x.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  document.querySelectorAll('.nav-btn')[p==='public'?0:1].classList.add('active');
+  if(p==='admin'&&adminConnecte) rafraichirAdmin();
+}
+
+// =============================================
+//  INTERFACE PUBLIQUE
+// =============================================
+async function tirerReflexe(){
+  const btn=document.getElementById('btn-tirage');
+  btn.disabled=true;
+  btn.innerHTML='<span class="spinner"></span> Chargement...';
+  const data=await bddLire();
+  btn.disabled=false;
+  btn.innerHTML='🎲 Tirer un geste réflexe aléatoire';
+  if(!data.length){
+    document.getElementById('carte-reflexe').innerHTML='<div class="empty-state">Aucun geste réflexe disponible.<br>Contactez votre formateur.</div>';
+    document.getElementById('carte-reflexe').style.display='block';
+    return;
+  }
+  const r=data[Math.floor(Math.random()*data.length)];
+  afficherCarte(r);
+}
+
+function afficherCarte(r){
+  const el=document.getElementById('carte-reflexe');
+  el.style.display='block';
+  el.innerHTML=`
+  <div class="carte">
+    <div class="carte-header">
+      <div class="carte-numero">${r.id}</div>
+      <div>
+        <div class="carte-titre">${r.nom}</div>
+        <span class="carte-categorie">${r.categorie}</span>
+      </div>
+    </div>
+    <div class="carte-body">
+      <div class="section-doc">
+        <div class="section-label">Description</div>
+        <div class="section-content">${r.description}</div>
+      </div>
+      ${r.duree?`<div class="section-doc"><div class="section-label">Durée estimée</div><span class="duree-badge">⏱ ${r.duree}</span></div>`:''}
+      ${r.materiel&&r.materiel.length?`<div class="section-doc"><div class="section-label">Matériel</div><div class="materiel-tags">${r.materiel.map(m=>`<span class="materiel-tag">📦 ${m}</span>`).join('')}</div></div>`:''}
+      <div class="section-doc">
+        <div class="section-label">Procédure pas-à-pas</div>
+        <ol class="etapes-list">${r.etapes.map(e=>`<li>${e}</li>`).join('')}</ol>
+      </div>
+      ${r.vigilance&&r.vigilance.length?`<div class="section-doc"><div class="section-label">Points de vigilance</div><div class="points-vigilance">${r.vigilance.map(v=>`<div class="point">${v}</div>`).join('')}</div></div>`:''}
+    </div>
+  </div>`;
+}
+
+// =============================================
+//  ADMIN — AUTH
+// =============================================
+function login(){
+  const mdp=document.getElementById('input-mdp').value;
+  const msg=document.getElementById('msg-login');
+  if(mdp===getMdp()){
+    adminConnecte=true;
+    document.getElementById('admin-login').style.display='none';
+    document.getElementById('admin-panel').style.display='block';
+    rafraichirAdmin();
+    genererQR();
+    verifierConfig();
+  }else{
+    msg.className='msg error';msg.style.display='block';
+    msg.textContent='Mot de passe incorrect.';
+    document.getElementById('input-mdp').value='';
+  }
+}
+
+function logout(){
+  adminConnecte=false;
+  document.getElementById('admin-login').style.display='block';
+  document.getElementById('admin-panel').style.display='none';
+  document.getElementById('input-mdp').value='';
+}
+
+// =============================================
+//  ADMIN — PANEL
+// =============================================
+function setStatus(etat,texte){
+  const el=document.getElementById('db-status');
+  el.innerHTML=`<span class="status-dot ${etat}"></span>${texte}`;
+}
+
+function verifierConfig(){
+  const alerteEl=document.getElementById('config-alerte');
+  if(apiOk()){
+    alerteEl.style.display='none';
+    setStatus('online','Base de données partagée ✓');
+  }else{
+    alerteEl.style.display='block';
+    setStatus('offline','Stockage local uniquement');
+  }
+}
+
+async function rafraichirAdmin(){
+  setStatus('loading','Chargement...');
+  const data=await bddLire();
+  donneesCache=data;
+  const cats=new Set(data.map(r=>r.categorie));
+  const totalEtapes=data.reduce((s,r)=>s+(r.etapes?r.etapes.length:0),0);
+  document.getElementById('stat-total').textContent=data.length;
+  document.getElementById('stat-cats').textContent=cats.size;
+  document.getElementById('stat-etapes').textContent=totalEtapes;
+  if(apiOk()) setStatus('online','Base de données partagée ✓');
+
+  const liste=document.getElementById('liste-reflexes');
+  if(!data.length){
+    liste.innerHTML='<div class="empty-state">Aucun geste. Utilisez "Ajouter" pour commencer.</div>';
+    return;
+  }
+  liste.innerHTML=`<div class="reflexes-list-admin">${data.map(r=>`
+    <div class="reflexe-item">
+      <div class="reflexe-item-info">
+        <div class="reflexe-item-name">${r.nom}</div>
+        <div class="reflexe-item-cat">${r.categorie} · ${r.etapes?r.etapes.length:0} étapes</div>
+      </div>
+      <div class="reflexe-item-actions">
+        <button class="btn-secondary" style="padding:6px 12px;font-size:12px" onclick="editerReflexe(${r.id})">✏ Modifier</button>
+        <button class="btn-danger" onclick="supprimerReflexe(${r.id})">🗑</button>
+      </div>
+    </div>`).join('')}</div>`;
+}
+
+// =============================================
+//  ADMIN — FORMULAIRE
+// =============================================
+function showTab(t){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+  document.getElementById('tab-'+t).classList.add('active');
+  document.querySelectorAll('.tab-btn').forEach(b=>{
+    if(b.getAttribute('onclick').includes("'"+t+"'"))b.classList.add('active');
+  });
+}
+
+function addEtape(){
+  const builder=document.getElementById('etapes-builder');
+  const n=builder.children.length+1;
+  const div=document.createElement('div');div.className='etape-row';
+  div.innerHTML=`<input type="text" placeholder="Étape ${n}..."><button class="btn-remove" onclick="removeEtape(this)">×</button>`;
+  builder.appendChild(div);
+}
+
+function removeEtape(btn){
+  const builder=document.getElementById('etapes-builder');
+  if(builder.children.length>1)btn.parentElement.remove();
+}
+
+async function sauvegarderReflexe(){
+  const nom=document.getElementById('f-nom').value.trim();
+  const cat=document.getElementById('f-categorie').value.trim();
+  const desc=document.getElementById('f-description').value.trim();
+  if(!nom||!cat||!desc){
+    afficherMsg('msg-form','Remplissez les champs obligatoires (nom, catégorie, description).','error');
+    return;
+  }
+  const etapes=[...document.querySelectorAll('#etapes-builder .etape-row input')].map(i=>i.value.trim()).filter(Boolean);
+  if(!etapes.length){afficherMsg('msg-form','Ajoutez au moins une étape.','error');return}
+
+  const vigilanceRaw=document.getElementById('f-vigilance').value.trim();
+  const vigilance=vigilanceRaw?vigilanceRaw.split('\n').map(l=>l.trim()).filter(Boolean):[];
+  const materielRaw=document.getElementById('f-materiel').value.trim();
+  const materiel=materielRaw?materielRaw.split(',').map(m=>m.trim()).filter(Boolean):[];
+  const duree=document.getElementById('f-duree').value.trim();
+
+  const btn=document.getElementById('btn-sauvegarder');
+  btn.disabled=true;btn.innerHTML='<span class="spinner"></span> Sauvegarde...';
+
+  const data=await bddLire();
+  if(editingId){
+    const idx=data.findIndex(r=>r.id===editingId);
+    if(idx>=0)data[idx]={...data[idx],nom,categorie:cat,description:desc,etapes,vigilance,materiel,duree};
+    afficherMsg('msg-form','Geste modifié avec succès !','success');
+  }else{
+    const newId=data.length?Math.max(...data.map(r=>r.id))+1:1;
+    data.push({id:newId,nom,categorie:cat,description:desc,etapes,vigilance,materiel,duree});
+    afficherMsg('msg-form','Geste ajouté avec succès !','success');
+  }
+  await bddEcrire(data);
+  btn.disabled=false;btn.innerHTML='💾 Sauvegarder';
+  setTimeout(()=>{resetForm();showTab('liste');rafraichirAdmin();},1200);
+}
+
+function editerReflexe(id){
+  const data=donneesCache||lsGetData();
+  const r=data.find(x=>x.id===id);
+  if(!r)return;
+  editingId=id;
+  document.getElementById('form-titre').textContent='Modifier le geste';
+  document.getElementById('f-nom').value=r.nom;
+  document.getElementById('f-categorie').value=r.categorie;
+  document.getElementById('f-description').value=r.description;
+  document.getElementById('f-duree').value=r.duree||'';
+  document.getElementById('f-materiel').value=(r.materiel||[]).join(', ');
+  document.getElementById('f-vigilance').value=(r.vigilance||[]).join('\n');
+  const builder=document.getElementById('etapes-builder');
+  builder.innerHTML='';
+  (r.etapes||[]).forEach((e,i)=>{
+    const div=document.createElement('div');div.className='etape-row';
+    div.innerHTML=`<input type="text" value="${e.replace(/"/g,'&quot;').replace(/</g,'&lt;')}" placeholder="Étape ${i+1}..."><button class="btn-remove" onclick="removeEtape(this)">×</button>`;
+    builder.appendChild(div);
+  });
+  showTab('ajouter');
+}
+
+function annulerEdit(){resetForm();showTab('liste')}
+
+function resetForm(){
+  editingId=null;
+  document.getElementById('form-titre').textContent='Nouveau geste réflexe';
+  ['f-nom','f-categorie','f-description','f-duree','f-materiel','f-vigilance'].forEach(id=>document.getElementById(id).value='');
+  const builder=document.getElementById('etapes-builder');
+  builder.innerHTML='<div class="etape-row"><input type="text" placeholder="Étape 1..."><button class="btn-remove" onclick="removeEtape(this)">×</button></div><div class="etape-row"><input type="text" placeholder="Étape 2..."><button class="btn-remove" onclick="removeEtape(this)">×</button></div>';
+}
+
+async function supprimerReflexe(id){
+  if(!confirm('Supprimer ce geste réflexe ?'))return;
+  const data=(await bddLire()).filter(r=>r.id!==id);
+  await bddEcrire(data);
+  rafraichirAdmin();
+}
+
+// =============================================
+//  ADMIN — MOT DE PASSE
+// =============================================
+function changerMdp(){
+  const actuel=document.getElementById('mdp-actuel').value;
+  const nouveau=document.getElementById('mdp-nouveau').value;
+  const confirm2=document.getElementById('mdp-confirm').value;
+  if(actuel!==getMdp()){afficherMsg('msg-mdp','Mot de passe actuel incorrect.','error');return}
+  if(nouveau.length<6){afficherMsg('msg-mdp','Minimum 6 caractères requis.','error');return}
+  if(nouveau!==confirm2){afficherMsg('msg-mdp','Les mots de passe ne correspondent pas.','error');return}
+  localStorage.setItem(LS_MDP,nouveau);
+  afficherMsg('msg-mdp','Mot de passe changé avec succès !','success');
+  ['mdp-actuel','mdp-nouveau','mdp-confirm'].forEach(id=>document.getElementById(id).value='');
+}
+
+// =============================================
+//  QR CODE
+// =============================================
+function genererQR(){
+  const url=window.location.href.split('?')[0].split('#')[0];
+  document.getElementById('qr-url-display').textContent=url;
+  const container=document.getElementById('qr-container');
+  container.innerHTML='';
+  try{
+    new QRCode(container,{text:url,width:160,height:160,colorDark:'#000000',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
+  }catch(e){container.innerHTML='<p style="font-size:12px;color:#666;padding:20px">Ouvrez cette page dans un navigateur pour voir le QR code</p>'}
+}
+
+// =============================================
+//  UTILITAIRES
+// =============================================
+function afficherMsg(id,texte,type){
+  const el=document.getElementById(id);
+  el.className='msg '+type;el.textContent=texte;el.style.display='block';
+  if(type==='success')setTimeout(()=>el.style.display='none',3000);
+}
+</script>
+</body>
+</html>
